@@ -76,7 +76,7 @@ const hook = createHook({
 
 hook.enable()
 
-export default function whyIsNodeRunning (logger = console) {
+export default function whyIsNodeRunning (logger = console, printStacksFn = printStacks) {
   hook.disable()
 
   const activeAsyncResources = Array.from(asyncResources.values())
@@ -90,41 +90,41 @@ export default function whyIsNodeRunning (logger = console) {
       return resource.hasRef?.() ?? true
     })
 
-  logger.error(`There are ${activeAsyncResources.length} handle(s) keeping the process running.`)
-
-  for (const asyncResource of activeAsyncResources) {
-    printStacks(asyncResource, logger)
-  }
+  printStacksFn(activeAsyncResources, logger)
 }
 
-function printStacks (asyncResource, logger) {
-  const stacks = asyncResource.stacks.filter((stack) => {
-    const fileName = stack.scriptName
-    return fileName !== null && !fileName.startsWith('node:')
-  })
+function printStacks (activeAsyncResources, logger) {
+  logger.error(`There are ${activeAsyncResources.length} handle(s) keeping the process running.`)
 
-  logger.error('')
-  const info = ASYNC_TYPE_INFO.get(asyncResource.type)
-  logger.error(`# ${info?.label ?? asyncResource.type}`)
+  for (const asyncResource of asyncResource) {
+    const stacks = asyncResource.stacks.filter((stack) => {
+      const fileName = stack.scriptName
+      return fileName !== null && !fileName.startsWith('node:')
+    })
 
-  if (!stacks[0]) {
-    logger.error('(unknown stack trace)')
-    return
-  }
+    logger.error('')
+    const info = ASYNC_TYPE_INFO.get(asyncResource.type)
+    logger.error(`# ${info?.label ?? asyncResource.type}`)
 
-  const maxLength = stacks.reduce((length, stack) => Math.max(length, formatLocation(stack).length), 0)
+    if (!stacks[0]) {
+      logger.error('(unknown stack trace)')
+      return
+    }
 
-  for (const stack of stacks) {
-    const location = formatLocation(stack)
-    const padding = ' '.repeat(maxLength - location.length)
+    const maxLength = stacks.reduce((length, stack) => Math.max(length, formatLocation(stack).length), 0)
 
-    try {
-      const lines = readFileSync(normalizeFilePath(stack.scriptName), 'utf-8').split(/\n|\r\n/)
-      const line = lines[stack.lineNumber - 1].trim()
+    for (const stack of stacks) {
+      const location = formatLocation(stack)
+      const padding = ' '.repeat(maxLength - location.length)
 
-      logger.error(`${location}${padding} - ${line}`)
-    } catch (e) {
-      logger.error(`${location}${padding}`)
+      try {
+        const lines = readFileSync(normalizeFilePath(stack.scriptName), 'utf-8').split(/\n|\r\n/)
+        const line = lines[stack.lineNumber - 1].trim()
+
+        logger.error(`${location}${padding} - ${line}`)
+      } catch (e) {
+        logger.error(`${location}${padding}`)
+      }
     }
   }
 }

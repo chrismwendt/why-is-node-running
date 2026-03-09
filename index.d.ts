@@ -1,3 +1,5 @@
+import type { CallSiteObject } from "node:util";
+
 /**
  * An interface that can be implemented to customize how information is logged. For example:
  *
@@ -22,4 +24,15 @@ export interface Logger {
  * 
  * @param logger An optional {@link Logger} to use for logging messages. If not provided, the console will be used.
  */
-export default function whyIsNodeRunning(logger?: Logger): void
+export default function whyIsNodeRunning(logger?: Logger, printStacks?: (resources: Resource[]) => void): void;
+
+export type Resource = {
+  type: string;
+  resourceRef: WeakRef<any>;
+  stacks: CallSiteObject[];
+};
+
+export const ASYNC_TYPE_INFO: Map<
+  string,
+  { blocks: "yes" | "no" | ((resource: any) => boolean); label: string }
+>;
